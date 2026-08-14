@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sentinel-Guard Architecture & Materials Simulator</title>
+  <!-- Chart.js for Comparative Output Graphics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #060913;
+      --card-bg: #111827;
+      --card-border: #1f293d;
+      --accent-blue: #38bdf8;
+      --accent-green: #22c55e;
+      --accent-orange: #f97316;
+      --accent-red: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      background-color: #020617;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent-blue);
+      letter-spacing: 0.03em;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr 380px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Left Control Panel */
+    .control-panel {
+      background: #0b0f19;
+      border-right: 1px solid var(--card-border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-blue);
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 4px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .input-group input, .input-group select {
+      background: #030712;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+    }
+
+    /* Center Visualizer & Orbit Overlay */
+    .visualizer-pane {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: #030712;
+      border-right: 1px solid var(--card-border);
+      overflow: hidden;
+    }
+
+    canvas#orbitCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HUD Overlay on Canvas */
+    .hud-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      pointer-events: none;
+      font-family: monospace;
+      font-size: 0.73rem;
+      color: #7dd3fc;
+      line-height: 1.4;
+    }
+
+    .hud-overlay span {
+      color: var(--text-main);
+      font-weight: bold;
+    }
+
+    /* Right Output & Analytics Dashboard */
+    .dashboard-panel {
+      background: #0b0f19;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .card h4 {
+      margin: 0 0 6px 0;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+    }
+
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      margin-bottom: 3px;
+      font-family: monospace;
+    }
+
+    .data-row .val {
+      color: var(--accent-green);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 160px;
+      width: 100%;
+    }
+
+    .verdict-box {
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 0.72rem;
+      line-height: 1.35;
+      margin-top: 4px;
+    }
+
+    .verdict-pass {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid var(--accent-green);
+      color: #86efac;
+    }
+
+    .verdict-warn {
+      background: rgba(249, 115, 22, 0.1);
+      border: 1px solid var(--accent-orange);
+      color: #fdba74;
+    }
+
+    .verdict-fail {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid var(--accent-red);
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Sentinel-Guard: Mission Architecture & Structural Materials Simulator</h1>
+    <div style="font-size:0.8rem; color:var(--text-muted);">HND Space Tech • Systems Engineering Module</div>
+  </header>
+
+  <div class="main-layout">
+
+    <!-- LEFT PANEL: USER INPUTS & DROPDOWNS -->
+    <div class="control-panel">
+      
+      <div class="section-title">1. Orbital Parameters</div>
+      <div class="input-group">
+        <label>Orbital Shell Altitude ($h$ in km)</label>
+        <input type="number" id="inpAltitude" value="800" step="10" oninput="runSimulation()">
+      </div>
+      <div class="input-group">
+        <label>Spacecraft Mass ($m_{sat}$ in kg)</label>
+        <input type="number" id="inpMass" value="650" step="10" oninput="runSimulation()">
+      </div>
+      <div class="input-group">
+        <label>Payload Sensor Half-Swath Angle ($\theta$ deg)</label>
+        <input type="number" id="inpSwathAngle" value="35" min="5" max="75" oninput="runSimulation()">
+      </div>
+
+      <div class="section-title" style="margin-top:6px;">2. Walker-Delta Architecture</div>
+      <div class="input-group">
+        <label>Total Satellites ($T$)</label>
+        <input type="number" id="inpTotalSats" value="12" min="1" max="64" oninput="runSimulation()">
+      </div>
+      <div class="input-group">
+        <label>Orbital Planes ($P$)</label>
+        <input type="number" id="inpPlanes" value="3" min="1" max="16" oninput="runSimulation()">
+      </div>
+      <div class="input-group">
+        <label>Phasing Factor ($F$)</label>
+        <input type="number" id="inpPhasing" value="1" min="0" max="15" oninput="runSimulation()">
+      </div>
+
+      <div class="section-title" style="margin-top:6px;">3. Structural Materials Selection</div>
+      <div class="input-group">
+        <label>Primary Deck Structural Material</label>
+        <select id="selMaterial" onchange="runSimulation()">
+          <option value="cfrp">M40J/Epoxy (Carbon Fiber Composite)</option>
+          <option value="alli">Al-Li 2195 (Aluminum-Lithium Alloy)</option>
+          <option value="ti">Ti-6Al-4V (Titanium Alloy)</option>
+          <option value="beryllium">Beryllium-Copper Alloy</option>
+        </select>
+      </div>
+
+      <div class="section-title" style="margin-top:6px;">4. Thermal Environment (Unit 3)</div>
+      <div class="input-group">
+        <label>Housing Member Length ($L_0$ in mm)</label>
+        <input type="number" id="inpHousingLength" value="250" oninput="runSimulation()">
+      </div>
+      <div class="input-group">
+        <label>Orbit Temperature Delta ($\Delta T$ in K)</label>
+        <input type="number" id="inpDeltaT" value="210" oninput="runSimulation()">
+      </div>
+
+    </div>
+
+    <!-- CENTER PANE: REAL-TIME ORBIT & CANVAS VISUALIZER -->
+    <div class="visualizer-pane">
+      <canvas id="orbitCanvas"></canvas>
+      
+      <!-- Telemetry Overlay -->
+      <div class="hud-overlay" id="hudTelemetry">
+        <b>SENTINEL-GUARD SIMULATION TELEMETRY</b><br>
+        Earth Radius ($R_E$): <span>6371.00 km</span> | Mass ($M_E$): <span>5.972×10²⁴ kg</span><br>
+        Orbital Radius ($r$): <span id="hudR">7171.00 km</span> | Orbit Period ($T$): <span id="hudPeriod">100.7 min</span><br>
+        Velocity ($v$): <span id="hudV">7.456 km/s</span> | Sun-Sync Inclination ($i$): <span id="hudInc">98.59°</span><br>
+        Nodal Precession ($\dot{\Omega}$): <span id="hudPrecession">0.9856 °/day</span><br>
+        Walker-Delta Config: <span id="hudWalker">98.59° : 12/3/1</span> | Swath Width: <span id="hudSwath">1120.4 km</span>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: CALCULATED OUTPUTS & VERDICTS -->
+    <div class="dashboard-panel">
+
+      <!-- Orbital Dynamics Output -->
+      <div class="card">
+        <h4>Unit 1: Orbital Architecture Outputs</h4>
+        <div class="data-row"><span>Semi-Major Axis (a):</span><span class="val" id="outSMA">7171.00 km</span></div>
+        <div class="data-row"><span>Orbital Period (T):</span><span class="val" id="outPeriod">6043.90 s</span></div>
+        <div class="data-row"><span>Mean Motion (n):</span><span class="val" id="outMeanMotion">1.0396 mrad/s</span></div>
+        <div class="data-row"><span>Sun-Sync Inclination (i):</span><span class="val" id="outInc">98.59°</span></div>
+        <div class="data-row"><span>Orbits Per Day (N):</span><span class="val" id="outOrbitsDay">14.295</span></div>
+      </div>
+
+      <!-- Materials Performance & SI Units -->
+      <div class="card">
+        <h4>Unit 2: Structural Materials Profile</h4>
+        <div class="data-row"><span>Density ($\rho$):</span><span class="val" id="outDensity">1550.0 kg/m³</span></div>
+        <div class="data-row"><span>Young's Modulus (E):</span><span class="val" id="outE">210.0 GPa</span></div>
+        <div class="data-row"><span>Specific Stiffness ($E/\rho$):</span><span class="val" id="outSpecStiff">135.48 MPa·m³/kg</span></div>
+        <div class="data-row"><span>Buckling Resistance ($E^{1/2}/\rho$):</span><span class="val" id="outBuckling">9.35 Pa$^{0.5}$·m³/kg</span></div>
+        <div class="data-row"><span>Thermal Distortion ($k/\alpha$):</span><span class="val" id="outThermalDist">130.0 MW/m</span></div>
+        <div class="data-row"><span>Atomic Oxygen Hazard:</span><span class="val" id="outAOHazard">High Erosion Risk</span></div>
+      </div>
+
+      <!-- Thermal Stress (Unit 3 Calculation) -->
+      <div class="card">
+        <h4>Unit 3: Thermal Cycling Stress Worked Analysis</h4>
+        <div class="data-row"><span>Unconstrained Expansion ($\Delta L$):</span><span class="val" id="outDeltaL">0.026 mm</span></div>
+        <div class="data-row"><span>Constrained Thermal Stress ($\sigma_{th}$):</span><span class="val" id="outStress">22.05 MPa</span></div>
+      </div>
+
+      <!-- Strategy Comparison Chart -->
+      <div class="card">
+        <h4>Material Indices Comparison Graph</h4>
+        <div class="chart-box">
+          <canvas id="materialChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Comprehensive Engineering Verdict (Unit 4 Style) -->
+      <div class="card">
+        <h4>Unit 4: Systems Engineering Assessment</h4>
+        <div id="verdictBox" class="verdict-box verdict-pass">
+          Analyzing inputs...
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    // --- Material Database ---
+    const MATERIAL_DB = {
+      cfrp: { name: 'M40J/Epoxy (CFRP)', rho: 1550, E: 210e9, alpha: 0.5e-6, k: 65, aoRisk: 'High (Erodes)', Yield: 850e6 },
+      alli: { name: 'Al-Li 2195 Alloy', rho: 2710, E: 76e9, alpha: 18.0e-6, k: 130, aoRisk: 'Low (Passivates)', Yield: 580e6 },
+      ti: { name: 'Ti-6Al-4V Alloy', rho: 4430, E: 114e9, alpha: 8.6e-6, k: 6.7, aoRisk: 'Immune', Yield: 880e6 },
+      beryllium: { name: 'Beryllium-Copper', rho: 8250, E: 130e9, alpha: 17.0e-6, k: 105, aoRisk: 'Low', Yield: 1100e6 }
+    };
+
+    // --- Physical Constants ---
+    const MU = 3.986004418e14; // m^3/s^2
+    const R_E = 6371000;        // m
+    const J2 = 1.08263e-3;
+    const OMEGA_SUN = 1.99106e-7; // rad/s
+
+    let chartInstance = null;
+    let animAngle = 0;
+
+    window.onload = () => {
+      initChart();
+      runSimulation();
+      animateCanvas();
+    };
+
+    function runSimulation() {
+      // 1. Fetch Inputs
+      const h_km = parseFloat(document.getElementById('inpAltitude').value) || 800;
+      const m_sat = parseFloat(document.getElementById('inpMass').value) || 650;
+      const swathAngle_deg = parseFloat(document.getElementById('inpSwathAngle').value) || 35;
+
+      const T_sats = parseInt(document.getElementById('inpTotalSats').value) || 12;
+      const P_planes = parseInt(document.getElementById('inpPlanes').value) || 3;
+      const F_phase = parseInt(document.getElementById('inpPhasing').value) || 1;
+
+      const matKey = document.getElementById('selMaterial').value;
+      const mat = MATERIAL_DB[matKey];
+
+      const L0_mm = parseFloat(document.getElementById('inpHousingLength').value) || 250;
+      const deltaT_K = parseFloat(document.getElementById('inpDeltaT').value) || 210;
+
+      // 2. Orbital Mechanics Calculations
+      const h_m = h_km * 1000;
+      const r = R_E + h_m;
+      const a = r; // circular orbit
+
+      const v = Math.sqrt(MU / r); // m/s
+      const T_period = 2 * Math.PI * Math.sqrt(Math.pow(a, 3) / MU); // seconds
+      const meanMotion = Math.sqrt(MU / Math.pow(a, 3)); // rad/s
+
+      // Sun-Synchronous Inclination Calculation
+      const ratio = R_E / a;
+      const cos_i = (-2 * OMEGA_SUN) / (3 * J2 * Math.pow(ratio, 2) * meanMotion);
+      
+      let inc_deg = 98.59;
+      let validSSO = true;
+      if (Math.abs(cos_i) <= 1.0) {
+        inc_deg = (Math.acos(cos_i) * 180 / Math.PI);
+      } else {
+        validSSO = false;
+        inc_deg = 90.0; // Fallback
+      }
+
+      const orbitsPerDay = 86400 / T_period;
+
+      // Swath Width Calculation on Surface
+      const theta_rad = swathAngle_deg * Math.PI / 180;
+      const sin_rho = R_E / r;
+      const eta = Math.asin(sin_rho * Math.sin(theta_rad));
+      const lambda_earth = Math.PI/2 - theta_rad - eta; // Earth central angle
+      const swathWidth_km = (2 * R_E * lambda_earth) / 1000;
+
+      // 3. Structural Materials Calculations (Unit 2 & Unit 3)
+      const specStiffness = (mat.E / mat.rho) / 1e6; // MPa·m³/kg
+      const bucklingRes = Math.sqrt(mat.E) / mat.rho; // Pa^0.5·m³/kg
+      const thermalDistortion = (mat.k / mat.alpha) / 1e6; // MW/m
+
+      // Unit 3 Thermal Stress Calculations
+      const L0_m = L0_mm / 1000;
+      const deltaL_m = L0_m * mat.alpha * deltaT_K;
+      const deltaL_mm = deltaL_m * 1000;
+      const thermalStress_Pa = mat.E * mat.alpha * deltaT_K;
+      const thermalStress_MPa = thermalStress_Pa / 1e6;
+
+      // 4. Update Numerical Outputs in UI
+      document.getElementById('outSMA').innerText = (a/1000).toFixed(2) + " km";
+      document.getElementById('outPeriod').innerText = T_period.toFixed(2) + " s (" + (T_period/60).toFixed(1) + " min)";
+      document.getElementById('outMeanMotion').innerText = (meanMotion * 1000).toFixed(4) + " mrad/s";
+      document.getElementById('outInc').innerText = validSSO ? inc_deg.toFixed(2) + "°" : "N/A (Non-SSO Shell)";
+      document.getElementById('outOrbitsDay').innerText = orbitsPerDay.toFixed(3);
+
+      document.getElementById('outDensity').innerText = mat.rho.toFixed(1) + " kg/m³";
+      document.getElementById('outE').innerText = (mat.E / 1e9).toFixed(1) + " GPa";
+      document.getElementById('outSpecStiff').innerText = specStiffness.toFixed(2) + " MPa·m³/kg";
+      document.getElementById('outBuckling').innerText = bucklingRes.toFixed(2) + " Pa^0.5·m³/kg";
+      document.getElementById('outThermalDist').innerText = thermalDistortion.toFixed(1) + " MW/m";
+      document.getElementById('outAOHazard').innerText = mat.aoRisk;
+
+      document.getElementById('outDeltaL').innerText = deltaL_mm.toFixed(4) + " mm";
+      document.getElementById('outStress').innerText = thermalStress_MPa.toFixed(2) + " MPa";
+
+      // 5. Update HUD Overlay
+      document.getElementById('hudR').innerText = (r/1000).toFixed(2) + " km";
+      document.getElementById('hudPeriod').innerText = (T_period/60).toFixed(1) + " min";
+      document.getElementById('hudV').innerText = (v/1000).toFixed(3) + " km/s";
+      document.getElementById('hudInc').innerText = inc_deg.toFixed(2) + "°";
+      document.getElementById('hudPrecession').innerText = "0.9856 °/day";
+      document.getElementById('hudWalker').innerText = `${inc_deg.toFixed(1)}° : ${T_sats}/${P_planes}/${F_phase}`;
+      document.getElementById('hudSwath').innerText = swathWidth_km.toFixed(1) + " km";
+
+      // 6. Update Systems Engineering Verdict
+      evaluateDesign(h_km, validSSO, matKey, mat, thermalStress_MPa);
+
+      // 7. Update Graph
+      updateChart(matKey);
+    }
+
+    function evaluateDesign(altitude, validSSO, matKey, mat, thermalStress_MPa) {
+      const vBox = document.getElementById('verdictBox');
+      let statusClass = "verdict-pass";
+      let text = "";
+
+      if (!validSSO) {
+        statusClass = "verdict-fail";
+        text = "<b>CRITICAL ERROR:</b> Selected altitude cannot achieve a Sun-Synchronous Orbit using J2 nodal precession. Select an altitude between 200 km and 5,000 km.";
+      } else if (altitude < 400) {
+        statusClass = "verdict-warn";
+        text = "<b>WARNING (Low Orbit):</b> Severe atmospheric drag requires high annual propulsion burn budgets for orbit maintenance. Atomic oxygen flux is extremely aggressive.";
+      } else if (matKey === 'cfrp') {
+        statusClass = "verdict-pass";
+        text = "<b>OPTIMAL SELECTION:</b> CFRP provides maximum Specific Stiffness and near-zero CTE. Note: Must apply an SiO₂ protective film to prevent Atomic Oxygen erosion.";
+      } else if (matKey === 'alli') {
+        statusClass = "verdict-pass";
+        text = "<b>BALANCED DESIGN:</b> Al-Li 2195 offers high isotropic yield strength and easy manufacturability, though CTE thermal expansion is significantly higher than CFRP.";
+      } else {
+        statusClass = "verdict-warn";
+        text = "<b>SUB-OPTIMAL MATERIAL:</b> Selected structural material exhibits high density or thermal expansion penalty, adding unnecessary launch mass.";
+      }
+
+      if (thermalStress_MPa > (mat.Yield / 1e6) * 0.5) {
+        statusClass = "verdict-fail";
+        text += " <b>THERMAL OVERLOAD:</b> Constrained thermal stress exceeds 50% yield strength limit. Joint thermal flexures required.";
+      }
+
+      vBox.className = "verdict-box " + statusClass;
+      vBox.innerHTML = text;
+    }
+
+    // --- Dynamic Canvas Orbit Visualizer ---
+    function animateCanvas() {
+      const canvas = document.getElementById('orbitCanvas');
+      const ctx = canvas.getContext('2d');
+
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const h_km = parseFloat(document.getElementById('inpAltitude').value) || 800;
+      const T_sats = parseInt(document.getElementById('inpTotalSats').value) || 12;
+      const P_planes = parseInt(document.getElementById('inpPlanes').value) || 3;
+
+      // Draw Earth Globe
+      const earthRadiusPX = 70;
+      const orbitRadiusPX = earthRadiusPX * (1 + h_km / 6371);
+
+      // Earth Body
+      const earthGrad = ctx.createRadialGradient(cx-15, cy-15, 10, cx, cy, earthRadiusPX);
+      earthGrad.addColorStop(0, '#38bdf8');
+      earthGrad.addColorStop(0.7, '#1e3a8a');
+      earthGrad.addColorStop(1, '#020617');
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, earthRadiusPX, 0, 2 * Math.PI);
+      ctx.fillStyle = earthGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Earth Grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, earthRadiusPX, earthRadiusPX * 0.3, 0, 0, 2*Math.PI);
+      ctx.stroke();
+
+      // Draw Constellation Orbit Planes & Satellites
+      animAngle += 0.008;
+
+      for (let p = 0; p < P_planes; p++) {
+        const planeAngle = (p * Math.PI / P_planes);
+        
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(planeAngle);
+
+        // Orbital Ring
+        ctx.beginPath();
+        ctx.ellipse(0, 0, orbitRadiusPX, orbitRadiusPX * 0.35, 0, 0, 2 * Math.PI);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Render Satellites per plane
+        const satsPerPlane = Math.ceil(T_sats / P_planes);
+        for (let s = 0; s < satsPerPlane; s++) {
+          const satPhase = animAngle + (s * 2 * Math.PI / satsPerPlane) + (p * 0.5);
+          const sx = orbitRadiusPX * Math.cos(satPhase);
+          const sy = (orbitRadiusPX * 0.35) * Math.sin(satPhase);
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4, 0, 2 * Math.PI);
+          ctx.fillStyle = '#22c55e';
+          ctx.shadowColor = '#22c55e';
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animateCanvas);
+    }
+
+    // --- Chart.js Integration for Materials Trade Matrix ---
+    function initChart() {
+      const ctx = document.getElementById('materialChart').getContext('2d');
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['CFRP', 'Al-Li 2195', 'Ti-6Al-4V', 'Beryllium-Cu'],
+          datasets: [{
+            label: 'Specific Stiffness (E/ρ)',
+            data: [135.5, 28.0, 25.7, 15.8],
+            backgroundColor: ['#22c55e', '#38bdf8', '#f97316', '#a855f7'],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              grid: { color: '#1f293d' },
+              ticks: { color: '#94a3b8', font: { size: 9 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#f8fafc', font: { size: 9 } }
+            }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
+    function updateChart(selectedKey) {
+      if (!chartInstance) return;
+      const colors = ['cfrp', 'alli', 'ti', 'beryllium'].map(key => key === selectedKey ? '#22c55e' : '#334155');
+      chartInstance.data.datasets[0].backgroundColor = colors;
+      chartInstance.update();
+    }
+  </script>
+</body>
+</html>
